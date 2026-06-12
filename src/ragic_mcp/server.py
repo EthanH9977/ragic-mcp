@@ -47,6 +47,23 @@ def _run(coro):
 
 
 @mcp.tool()
+async def ragic_list_sheets() -> Any:
+    """List every sheet the configured API key can see, grouped by tab.
+
+    Returns a tree: account -> tabs (path like "/sales") -> sheets
+    (key = sheet_index, value = {name, type, seq}). Use this as the FIRST
+    call when the user asks about a sheet by Chinese name — find it in the
+    tree, then use the matching path & sheet_index for subsequent tools.
+
+    No arguments. The user doesn't need to paste a URL anymore.
+    """
+    try:
+        return await _get_client().list_sheets()
+    except RagicError as e:
+        return {"error": str(e), "status": e.status, "body": e.body}
+
+
+@mcp.tool()
 async def ragic_list_records(
     path: str,
     sheet_index: str,

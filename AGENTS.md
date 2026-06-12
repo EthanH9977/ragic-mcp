@@ -14,22 +14,30 @@
 
 ## 2. 你必須知道的三個座標
 
-每個 tool 第一個參數是 `path`、第二個是 `sheet_index`。這兩個值來自 Ragic 表單網址：
+每個查詢／寫入 tool 第一個參數是 `path`、第二個是 `sheet_index`。這兩個值來自 Ragic 表單網址：
 
 ```
 https://{server}/{account}/<path>/<sheet_index>?PAGEID=...
                           ^^^^^^^^ ^^^^^^^^^^^^^
 ```
 
-例：使用者貼 `https://www.ragic.com/demo/sales/1?PAGEID=xxx`
+例：`https://www.ragic.com/demo/sales/1?PAGEID=xxx`
 → `path="sales"`、`sheet_index="1"`
 （`PAGEID` 是 UI 用的，**不要當 sheet_index**。）
 
-使用者沒貼 URL → 跟他要，不要猜。
+**怎麼拿到所有可用表的清單**：呼叫 **`ragic_list_sheets()`**（無參數）。會回一棵樹，列出帳號下所有 tab 與 sheet，每個 sheet 有：
+- key = `sheet_index`
+- value = `{name: 中文表名, type: "sheet", seq: ...}`
+- 外層 tab key 例如 `/sales` 就是 `path`（去掉開頭斜線）
+
+使用者用中文／英文表名問你（例如「幫我查 XX 表」、「OO 清單裡有沒有 YY」），**第一步先呼叫 `ragic_list_sheets()` 找對應的 path 與 sheet_index**，之後再下 `ragic_list_records` 等。不要等使用者貼 URL。
+
+第三個座標是 `record_id`（單筆）。從 `ragic_list_records` 的回應裡找 `_ragicId`，或 JSON 物件的 key。
 
 第三個座標是 `record_id`（單筆）。從 `ragic_list_records` 的回應裡找 `_ragicId`，或 JSON 物件的 key。
 
 **回傳結構**：
+- `ragic_list_sheets` 回 `{account: {children: {<path>: {name, children: {<sheet_index>: {name, type}}}}}}`
 - `ragic_list_records` 回 `{record_id: {欄位...}}` 的 dict
 - `ragic_get_record` 直接回 `{欄位...}`（已解掉外層 wrap，內含 `_ragicId`）
 

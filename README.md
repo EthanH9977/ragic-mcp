@@ -115,18 +115,19 @@ ragic-mcp
 
 收到一份 Ragic API filter cheatsheet 就表示通了。
 
-接著測讀取：
+接著測讀取——直接讓 AI 自己探索你的表：
 
-> 用 ragic_list_records 讀 path="sales"、sheet_index="1"、limit=3 的資料
+> 用 ragic_list_sheets 列出我所有可以讀的表
 
-換成你自己一張表的 `path` 與 `sheet_index`。
+AI 拿到表清單後就能直接幫你查特定表，不用再貼網址。
 
 ---
 
-## 六、提供的 tool（10 個）
+## 六、提供的 tool（11 個）
 
 | Tool | 動作 | API key 需要的權限 |
 |---|---|---|
+| `ragic_list_sheets` | 列出帳號下所有可讀的表（含中文名、path、sheet_index） | read |
 | `ragic_list_records` | 列表＋過濾＋排序＋分頁 | read |
 | `ragic_get_record` | 讀單筆 | read |
 | `ragic_search` | 全文檢索 | read |

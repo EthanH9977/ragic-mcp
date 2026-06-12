@@ -101,6 +101,11 @@ class RagicClient:
 
     # ----- read ----------------------------------------------------------
 
+    async def list_sheets(self) -> Any:
+        """Return the account's sheet tree (tabs + sheets the API user can see)."""
+        url = f"https://{self.server}/{self.account}/"
+        return await self._request("GET", url, params=[("api", "")])
+
     async def list_records(
         self,
         path: str,

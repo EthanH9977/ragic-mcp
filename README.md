@@ -1,0 +1,178 @@
+# ragic-mcp
+
+讓 AI（Claude Desktop、Claude Code、其他 MCP client）直接操作 [Ragic](https://www.ragic.com/) 的 MCP server。10 個 tool 涵蓋讀取、寫入、簽核、上鎖。
+
+權限完全由 Ragic 那邊的 API key 控制——key 是 read-only，寫入類 tool 就會收到 Ragic 的權限錯誤；key 有寫入權限就全用得到。
+
+> AI 怎麼用這個 server 看 [AGENTS.md](./AGENTS.md)。這份檔案只講「給人類的安裝與設定」。
+
+---
+
+## 一、需要的東西
+
+- **Ragic 帳號**與**有效 API key**（Ragic 後台 → 個人設定 → 帳號設定 → API key）
+- **Python 3.10+**
+- **[uv](https://docs.astral.sh/uv/)**（推薦）：`brew install uv` 或 `pip install uv`
+
+---
+
+## 二、安裝
+
+```bash
+# 從 GitHub clone 安裝
+git clone https://github.com/EthanH9977/ragic-mcp.git
+cd ragic-mcp
+uv venv
+uv pip install -e .
+```
+
+也可以一行：
+
+```bash
+uvx --from git+https://github.com/EthanH9977/ragic-mcp.git ragic-mcp --help
+```
+
+---
+
+## 三、設定 credentials（一次就好）
+
+在 terminal 跑：
+
+```bash
+ragic-mcp setup
+```
+
+互動式問你三個值：
+
+| 欄位 | 取自你 Ragic 表單網址 `https://{server}/{account}/{path}/{sheet}` |
+|---|---|
+| **server** | `ap5.ragic.com`、`www.ragic.com`、`na3.ragic.com`、`eu2.ragic.com` 其中一個 |
+| **account** | 網域後第一段 |
+| **API key** | **輸入時不會顯示**（getpass 隱私輸入） |
+
+設定會存到 `~/.config/ragic-mcp/config.json`，**檔案權限自動 0600**（只有你本人能讀）。
+
+### 其他相關指令
+
+```bash
+ragic-mcp show     # 顯示目前設定（API key 自動 mask 成首尾 4 碼）
+ragic-mcp clear    # 刪除本機 config
+ragic-mcp serve    # 啟動 MCP server（預設行為，給 client 呼叫）
+```
+
+如果你不想存到檔案，也可以用環境變數覆蓋（**env var 優先序高於 config 檔**）：
+
+```bash
+RAGIC_SERVER=... RAGIC_ACCOUNT=... RAGIC_API_KEY=... ragic-mcp
+```
+
+---
+
+## 四、接到 MCP client
+
+### Claude Desktop
+
+打開 `~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）或 `%APPDATA%\Claude\claude_desktop_config.json`（Windows），加入：
+
+```json
+{
+  "mcpServers": {
+    "ragic": {
+      "command": "ragic-mcp"
+    }
+  }
+}
+```
+
+> 注意：`command` 要寫成 `ragic-mcp` 可被 PATH 找到。如果你是裝在 venv，要寫絕對路徑，例如：
+> `/path/to/your/venv/bin/ragic-mcp`
+
+存檔後重啟 Claude Desktop。
+
+### Claude Code
+
+```bash
+claude mcp add --scope user ragic ragic-mcp
+```
+
+（如果 `ragic-mcp` 不在 PATH，改成絕對路徑。）
+
+### 其他 MCP client
+
+任何支援 stdio transport 的 client 都行。指令一律是：
+
+```bash
+ragic-mcp
+```
+
+---
+
+## 五、驗證
+
+在 MCP client 對話視窗問：
+
+> 呼叫 ragic_filter_help 看 cheatsheet
+
+收到一份 Ragic API filter cheatsheet 就表示通了。
+
+接著測讀取：
+
+> 用 ragic_list_records 讀 path="sales"、sheet_index="1"、limit=3 的資料
+
+換成你自己一張表的 `path` 與 `sheet_index`。
+
+---
+
+## 六、提供的 tool（10 個）
+
+| Tool | 動作 | API key 需要的權限 |
+|---|---|---|
+| `ragic_list_records` | 列表＋過濾＋排序＋分頁 | read |
+| `ragic_get_record` | 讀單筆 | read |
+| `ragic_search` | 全文檢索 | read |
+| `ragic_create_record` | 新增（含子表） | write |
+| `ragic_update_record` | 局部更新欄位 | write |
+| `ragic_delete_record` | 刪除單筆 | write |
+| `ragic_approve` | 簽核（approve／reject） | approval |
+| `ragic_lock` | 上鎖 | write |
+| `ragic_unlock` | 解鎖 | write |
+| `ragic_filter_help` | 取 filter／參數速查表 | — |
+
+每個 tool 的詳細參數、`where` 過濾語法、子表格寫入格式寫在 [AGENTS.md](./AGENTS.md)。
+
+---
+
+## 七、安全設計
+
+| 防線 | 怎麼擋 |
+|---|---|
+| API key 不入 git | `.env`、`config.json` 都在 `.gitignore`，setup 寫的也不在 repo 內 |
+| API key 不外流 | 設定檔權限 `0600`；`ragic-mcp show` 自動 mask 為首尾 4 碼 |
+| API key 不被 logged | terminal setup 用 `getpass`，不回顯不入 shell history |
+| 主機白名單 | client 拒絕非 `*.ragic.com` 主機，防止打錯網址把 Authorization 送到攻擊者 |
+| 不跟 redirect | `httpx.AsyncClient(follow_redirects=False)`，防 3xx 把 header 帶到第三方 |
+| 寫入錯誤偵測 | Ragic 寫入失敗會回 HTTP 200 + `{"status":"ERROR"}`，client 已轉成例外 |
+
+依然要遵守的最佳實務：
+- API key 給最小權限（read-only 就好的場景不要發 write key）
+- 不要把 `~/.config/ragic-mcp/config.json` 拷貝到雲端硬碟或截圖外傳
+- 懷疑外流時：Ragic 後台 revoke → 重新跑 `ragic-mcp setup`
+
+---
+
+## 八、Ragic 限速
+
+- 同時待處理佇列 50 個
+- 持續超過 5 req/sec 會被人工審查
+
+---
+
+## 九、回報問題
+
+[GitHub Issues](https://github.com/EthanH9977/ragic-mcp/issues)
+
+---
+
+## 十、授權
+
+MIT

@@ -10,11 +10,12 @@ import argparse
 import json
 import os
 import platform
+import re
 import stat
 import subprocess
 import sys
 
-from .config import config_path, load_config, mask_key
+from .config import config_path, load_config, mask_key, save_config
 
 _CONFIG_TEMPLATE = {
     "RAGIC_SERVER": "ap5.ragic.com",
@@ -47,7 +48,33 @@ def _open_in_editor(path) -> None:
         subprocess.run([editor, str(path)], check=False)
 
 
-def cmd_setup() -> int:
+_RAGIC_HOST_RE = re.compile(r"^[a-z0-9-]+\.ragic\.com$", re.IGNORECASE)
+
+
+def cmd_setup(server: str | None, account: str | None, api_key: str | None) -> int:
+    # Non-interactive path: all three flags provided. Used by AI agents
+    # bootstrapping the install on behalf of a user.
+    if server and account and api_key:
+        if not _RAGIC_HOST_RE.match(server):
+            print(
+                f"  ! refusing {server!r}: must be a *.ragic.com host",
+                file=sys.stderr,
+            )
+            return 2
+        path = save_config(server, account, api_key)
+        print(f"Saved to {path} (permission 0600).")
+        print("Restart your MCP client to pick it up.")
+        return 0
+
+    if any([server, account, api_key]) and not all([server, account, api_key]):
+        print(
+            "  ! --server, --account, --api-key must all be given together "
+            "(or omit all to use the interactive editor flow)",
+            file=sys.stderr,
+        )
+        return 2
+
+    # Interactive editor path.
     path = config_path()
     created = not path.exists()
 
@@ -105,15 +132,25 @@ def main() -> int:
         description="MCP server for Ragic. Run with no args to serve over stdio.",
     )
     sub = parser.add_subparsers(dest="cmd")
-    sub.add_parser("setup", help="Open the credential file in your text editor")
+
+    setup = sub.add_parser(
+        "setup",
+        help="Configure credentials (interactive editor flow by default; "
+        "pass --server/--account/--api-key for non-interactive use, e.g. AI agents)",
+    )
+    setup.add_argument("--server", help="Ragic server hostname (must be *.ragic.com)")
+    setup.add_argument("--account", help="Ragic account name")
+    setup.add_argument("--api-key", dest="api_key", help="Ragic API key")
+
     sub.add_parser("show", help="Show current config (API key masked)")
     sub.add_parser("clear", help="Delete the local config file")
     sub.add_parser("serve", help="Run the MCP server (default)")
 
     args = parser.parse_args()
     cmd = args.cmd or "serve"
+    if cmd == "setup":
+        return cmd_setup(args.server, args.account, args.api_key)
     return {
-        "setup": cmd_setup,
         "show": cmd_show,
         "clear": cmd_clear,
         "serve": cmd_serve,

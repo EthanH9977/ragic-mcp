@@ -18,6 +18,8 @@
 
 ## 二、安裝
 
+> **懶人路線**：把這個 repo 網址 `https://github.com/EthanH9977/ragic-mcp` 貼給你的 AI，說「幫我裝這個 MCP」。AI 會照 [AGENTS.md §0](./AGENTS.md) 的 6 步流程自動跑完安裝＋設定＋註冊到 MCP client。下面是手動流程：
+
 ```bash
 uv tool install git+https://github.com/EthanH9977/ragic-mcp.git
 ```

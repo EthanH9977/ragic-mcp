@@ -19,18 +19,17 @@
 ## 二、安裝
 
 ```bash
-# 從 GitHub clone 安裝
-git clone https://github.com/EthanH9977/ragic-mcp.git
-cd ragic-mcp
-uv venv
-uv pip install -e .
+uv tool install git+https://github.com/EthanH9977/ragic-mcp.git
 ```
 
-也可以一行：
+裝完 `ragic-mcp` 命令會自動在 PATH 裡，任何 terminal 直接跑。確認：
 
 ```bash
-uvx --from git+https://github.com/EthanH9977/ragic-mcp.git ragic-mcp --help
+which ragic-mcp
+# 應該回：/Users/<你>/.local/bin/ragic-mcp
 ```
+
+> 沒裝 uv？`brew install uv`（macOS）或看 [uv 官網](https://docs.astral.sh/uv/getting-started/installation/)。
 
 ---
 
@@ -42,15 +41,27 @@ uvx --from git+https://github.com/EthanH9977/ragic-mcp.git ragic-mcp --help
 ragic-mcp setup
 ```
 
-互動式問你三個值：
+這會：
+
+1. 在 `~/.config/ragic-mcp/config.json` 建立一份模板（**檔案權限自動 0600**，只有你本人能讀）
+2. 用你系統預設的文字編輯器（macOS = TextEdit、Windows = Notepad、Linux = `$EDITOR`）打開
+3. 你**直接在編輯器裡填三個值**，存檔關閉
+
+模板長這樣，把右邊三個值換成你的：
+
+```json
+{
+  "RAGIC_SERVER": "ap5.ragic.com",
+  "RAGIC_ACCOUNT": "your_account_here",
+  "RAGIC_API_KEY": "paste_your_api_key_here"
+}
+```
 
 | 欄位 | 取自你 Ragic 表單網址 `https://{server}/{account}/{path}/{sheet}` |
 |---|---|
-| **server** | `ap5.ragic.com`、`www.ragic.com`、`na3.ragic.com`、`eu2.ragic.com` 其中一個 |
-| **account** | 網域後第一段 |
-| **API key** | **輸入時不會顯示**（getpass 隱私輸入） |
-
-設定會存到 `~/.config/ragic-mcp/config.json`，**檔案權限自動 0600**（只有你本人能讀）。
+| **RAGIC_SERVER** | `ap5.ragic.com`、`www.ragic.com`、`na3.ragic.com`、`eu2.ragic.com` 其中一個 |
+| **RAGIC_ACCOUNT** | 網域後第一段 |
+| **RAGIC_API_KEY** | Ragic 後台 → 個人設定 → 帳號設定 → API key |
 
 ### 其他相關指令
 

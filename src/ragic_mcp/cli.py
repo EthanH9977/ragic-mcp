@@ -7,52 +7,61 @@
 from __future__ import annotations
 
 import argparse
-import getpass
-import re
+import json
+import os
+import platform
+import stat
+import subprocess
 import sys
 
-from .config import config_path, load_config, mask_key, save_config
+from .config import config_path, load_config, mask_key
 
-_RAGIC_HOST_RE = re.compile(r"^[a-z0-9-]+\.ragic\.com$", re.IGNORECASE)
+_CONFIG_TEMPLATE = {
+    "RAGIC_SERVER": "ap5.ragic.com",
+    "RAGIC_ACCOUNT": "your_account_here",
+    "RAGIC_API_KEY": "paste_your_api_key_here",
+}
 
-_DEFAULT_SERVER = "www.ragic.com"
-_KNOWN_SERVERS = ("www.ragic.com", "na3.ragic.com", "ap5.ragic.com", "eu2.ragic.com")
+_TEMPLATE_HINT = """\
+# How to fill this in:
+#   RAGIC_SERVER  — one of www.ragic.com / na3.ragic.com / ap5.ragic.com / eu2.ragic.com
+#   RAGIC_ACCOUNT — the segment right after the host in your Ragic sheet URL
+#                   (e.g. in https://ap5.ragic.com/mycompany/sales/1 it is "mycompany")
+#   RAGIC_API_KEY — from Ragic > Personal Settings > Account Setup > API key
+#
+# Save the file (Cmd+S / Ctrl+S) and close the editor.
+# Then restart your MCP client (Claude Desktop / Claude Code) to pick it up.
+# Run `ragic-mcp show` to verify (the key will be masked).
+"""
 
 
-def _prompt(label: str, default: str = "") -> str:
-    suffix = f" [{default}]" if default else ""
-    raw = input(f"{label}{suffix}: ").strip()
-    return raw or default
+def _open_in_editor(path) -> None:
+    system = platform.system()
+    if system == "Darwin":
+        # -e forces TextEdit (GUI), so non-technical users don't land in vim
+        subprocess.run(["open", "-e", str(path)], check=False)
+    elif system == "Windows":
+        subprocess.run(["notepad", str(path)], check=False)
+    else:
+        editor = os.environ.get("EDITOR") or os.environ.get("VISUAL") or "nano"
+        subprocess.run([editor, str(path)], check=False)
 
 
 def cmd_setup() -> int:
-    print("Ragic MCP setup")
-    print(f"Config target: {config_path()}")
-    print(f"Known Ragic hosts: {', '.join(_KNOWN_SERVERS)}")
+    path = config_path()
+    created = not path.exists()
+
+    if created:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(_CONFIG_TEMPLATE, indent=2), encoding="utf-8")
+        path.chmod(stat.S_IRUSR | stat.S_IWUSR)  # 0600
+
+    print(f"{'Created' if created else 'Editing'} config: {path}")
+    print(f"Permission: 0o{stat.S_IMODE(path.stat().st_mode):o}")
     print()
-
-    server = _prompt("Ragic server hostname", _DEFAULT_SERVER)
-    if not _RAGIC_HOST_RE.match(server):
-        print(
-            f"  ! refusing {server!r}: must be a *.ragic.com host",
-            file=sys.stderr,
-        )
-        return 2
-
-    account = _prompt("Account name (segment after the host in your sheet URL)")
-    if not account:
-        print("  ! account is required", file=sys.stderr)
-        return 2
-
-    api_key = getpass.getpass("API key (input hidden): ").strip()
-    if not api_key:
-        print("  ! api key is required", file=sys.stderr)
-        return 2
-
-    path = save_config(server, account, api_key)
-    print()
-    print(f"Saved to {path} (permission 0600).")
-    print("Restart your MCP client (Claude Desktop / Claude Code) to pick it up.")
+    print(_TEMPLATE_HINT)
+    print(f"Opening {path} in your default text editor…")
+    _open_in_editor(path)
     return 0
 
 
@@ -96,7 +105,7 @@ def main() -> int:
         description="MCP server for Ragic. Run with no args to serve over stdio.",
     )
     sub = parser.add_subparsers(dest="cmd")
-    sub.add_parser("setup", help="Interactive credential setup (hidden API key input)")
+    sub.add_parser("setup", help="Open the credential file in your text editor")
     sub.add_parser("show", help="Show current config (API key masked)")
     sub.add_parser("clear", help="Delete the local config file")
     sub.add_parser("serve", help="Run the MCP server (default)")

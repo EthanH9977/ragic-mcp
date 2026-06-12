@@ -1,6 +1,6 @@
 # ragic-mcp
 
-讓 AI（Claude Desktop、Claude Code、其他 MCP client）直接操作 [Ragic](https://www.ragic.com/) 的 MCP server。10 個 tool 涵蓋讀取、寫入、簽核、上鎖。
+讓 AI（Claude Desktop、Claude Code、其他 MCP client）直接操作 [Ragic](https://www.ragic.com/) 的 MCP server。11 個 tool 涵蓋表單探索、讀取、寫入、簽核、上鎖。
 
 權限完全由 Ragic 那邊的 API key 控制——key 是 read-only，寫入類 tool 就會收到 Ragic 的權限錯誤；key 有寫入權限就全用得到。
 
@@ -160,7 +160,7 @@ AI 拿到表清單後就能直接幫你查特定表，不用再貼網址。
 |---|---|
 | API key 不入 git | `.env`、`config.json` 都在 `.gitignore`，setup 寫的也不在 repo 內 |
 | API key 不外流 | 設定檔權限 `0600`；`ragic-mcp show` 自動 mask 為首尾 4 碼 |
-| API key 不被 logged | terminal setup 用 `getpass`，不回顯不入 shell history |
+| API key 不入 shell history | `setup` 用編輯器流程，key 由使用者貼進 config 檔，不經過 terminal 輸入 |
 | 主機白名單 | client 拒絕非 `*.ragic.com` 主機，防止打錯網址把 Authorization 送到攻擊者 |
 | 不跟 redirect | `httpx.AsyncClient(follow_redirects=False)`，防 3xx 把 header 帶到第三方 |
 | 寫入錯誤偵測 | Ragic 寫入失敗會回 HTTP 200 + `{"status":"ERROR"}`，client 已轉成例外 |

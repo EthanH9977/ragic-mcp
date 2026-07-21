@@ -171,6 +171,29 @@ def _handle_ragic_error(e: RagicError) -> int:
     return 1
 
 
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _normalize_date(value: str) -> str:
+    """Accept YYYY-MM-DD or YYYY/MM/DD, always return YYYY/MM/DD (Ragic format)."""
+    return value.replace("-", "/")
+
+
+def _build_date_where(date: str | None, since: str | None, until: str | None) -> list[dict]:
+    """Turn --date/--since/--until into where conditions on createDate (field 105)."""
+    conditions = []
+    if date:
+        d = _normalize_date(date)
+        conditions.append({"field_id": "105", "op": "like", "value": d})
+    if since:
+        d = _normalize_date(since)
+        conditions.append({"field_id": "105", "op": "gte", "value": d})
+    if until:
+        d = _normalize_date(until) + " 23:59:59"
+        conditions.append({"field_id": "105", "op": "lte", "value": d})
+    return conditions
+
+
 def _parse_where(where_strs: list[str] | None) -> list[dict] | None:
     """Parse --where JSON strings into a list of dicts."""
     if not where_strs:
@@ -211,6 +234,13 @@ def cmd_list_sheets(args) -> int:
 def cmd_list_records(args) -> int:
     client = _make_client(args.config)
     where = _parse_where(args.where)
+    date_conditions = _build_date_where(
+        getattr(args, "date", None),
+        getattr(args, "since", None),
+        getattr(args, "until", None),
+    )
+    if date_conditions:
+        where = (where or []) + date_conditions
     try:
         data = _run_async(
             client.list_records(
@@ -425,8 +455,9 @@ def _add_write_opts(p) -> None:
 
 
 def main() -> int:
+    prog_name = os.path.basename(sys.argv[0]) if sys.argv[0] else "ragic"
     parser = argparse.ArgumentParser(
-        prog="ragic-mcp",
+        prog=prog_name,
         description=(
             "MCP server + data CLI for Ragic. "
             "Run with no args to serve over stdio."
@@ -461,6 +492,12 @@ def main() -> int:
     _add_sheet_args(p_lr)
     p_lr.add_argument("--where", action="append", metavar="JSON",
                       help='Filter condition JSON, e.g. \'{"field_id":"1000001","op":"eq","value":"Acme"}\' (repeatable)')
+    p_lr.add_argument("--date", metavar="YYYY-MM-DD",
+                      help="Filter by createDate (single day, uses `like`)")
+    p_lr.add_argument("--since", metavar="YYYY-MM-DD",
+                      help="Filter createDate >= this date (combine with --until for range)")
+    p_lr.add_argument("--until", metavar="YYYY-MM-DD",
+                      help="Filter createDate <= this date 23:59:59")
     p_lr.add_argument("--order", help='Sort: "field_id,DESC" or "field_id,ASC"')
     p_lr.add_argument("--limit", type=int, default=100)
     p_lr.add_argument("--offset", type=int, default=0)

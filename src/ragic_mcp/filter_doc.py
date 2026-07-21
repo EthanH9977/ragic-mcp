@@ -38,6 +38,12 @@ Each item is an object: {"field_id": "1000001", "op": "eq", "value": "Acme"}
   value      String. Leave empty ("") to match empty cells.
              Date format: yyyy/MM/dd or yyyy/MM/dd HH:mm:ss
 
+  ⚠ Date gotcha: createDate (105) stores datetime with time (e.g.
+    "2026/07/20 09:33:56"). Using `eq` with a bare date "2026/07/20"
+    will miss — use `like` for substring match, or `gte`+`lte` for
+    a date range. The CLI `--date`, `--since`, `--until` flags on
+    list-records handle this automatically.
+
 Boolean logic between conditions
 --------------------------------
   Same field, multiple eq/like/regex      ->  OR

@@ -20,6 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
+ragic = "ragic_mcp.cli:main"
 ragic-mcp = "ragic_mcp.cli:main"
 
 [project.urls]

@@ -187,6 +187,69 @@ AI 拿到表清單後就能直接幫你查特定表，不用再貼網址。
 
 ---
 
-## 十、授權
+---
+
+## 十一、CLI 直接操作資料
+
+除了 MCP server 模式，`ragic-mcp` 也提供 11 個子指令讓你在 terminal 直接讀寫 Ragic，無需 MCP client。
+
+### 安裝
+
+```bash
+uv tool install --editable /path/to/ragic-mcp   # 本機開發版
+# 或從 GitHub 安裝正式版：
+uv tool install git+https://github.com/EthanH9977/ragic-mcp.git
+```
+
+設定 credentials 同 MCP 模式（`ragic-mcp setup`），CLI 讀同一份 `~/.config/ragic-mcp/config.json`。
+
+全域選項：`--config <路徑>` 可覆寫設定檔路徑。
+
+### 子指令速查
+
+| 子指令 | 說明 | 防呆 |
+|---|---|---|
+| `list-sheets` | 列出所有可讀的表 | — |
+| `list-records <path> <sheet_index>` | 列表（支援 `--where`、`--limit`、`--order` 等） | — |
+| `get-record <path> <sheet_index> <record_id>` | 讀單筆 | — |
+| `search <path> <sheet_index> <query>` | 全文搜尋 | — |
+| `filter-help` | 顯示 filter／參數速查表 | — |
+| `create-record <path> <sheet_index> <fields_json>` | 新增記錄 | — |
+| `update-record <path> <sheet_index> <record_id> <fields_json>` | 更新欄位 | — |
+| `delete-record <path> <sheet_index> <record_id>` | 刪除記錄 | **需 `--yes`** |
+| `approve <path> <sheet_index> <record_id>` | 簽核（`--action approve\|reject`） | **需 `--yes`** |
+| `lock <path> <sheet_index> <record_id>` | 上鎖 | — |
+| `unlock <path> <sheet_index> <record_id>` | 解鎖 | — |
+
+結果輸出為 JSON（stdout）；錯誤輸出到 stderr 且 exit code 非 0；`delete-record`/`approve` 無 `--yes` 時 exit 2 且不呼叫 API。
+
+範例：
+```bash
+# 列出所有表
+ragic-mcp list-sheets
+
+# 列出前 3 筆（FNAME 欄位名稱）
+ragic-mcp list-records sales 1 --limit 3
+
+# 讀單筆
+ragic-mcp get-record sales 1 12345
+
+# 全文搜尋
+ragic-mcp search sales 1 "Acme Corp"
+
+# 查 filter 語法
+ragic-mcp filter-help
+
+# 刪除（需 --yes）
+ragic-mcp delete-record sales 1 12345 --yes
+```
+
+### 與 MCP 併存
+
+CLI 與 MCP server 完全複用同一份 client 與 config，無需額外設定。若你的 AI assistant 已透過 MCP 連接 Ragic，CLI 仍可在 terminal 獨立使用，兩者不衝突。
+
+---
+
+## 十二、授權
 
 MIT

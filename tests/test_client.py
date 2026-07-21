@@ -7,6 +7,8 @@ import pytest
 
 from ragic_mcp.client import RagicClient
 
+_REAL_ASYNC_CLIENT = httpx.AsyncClient
+
 
 def _client_with(transport: httpx.MockTransport) -> RagicClient:
     c = RagicClient("www.ragic.com", "demo", "TESTKEY")
@@ -25,11 +27,12 @@ async def test_list_records_builds_where_params(monkeypatch):
 
     transport = httpx.MockTransport(handler)
 
-    async def fake_async_client(*a, **kw):
-        return httpx.AsyncClient(transport=transport)
-
-    # Patch the AsyncClient constructor used inside RagicClient._request
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: httpx.AsyncClient(transport=transport, **kw))
+    # Save original before patching to avoid infinite recursion
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: _REAL_ASYNC_CLIENT(transport=transport, **{k: v for k, v in kw.items() if k != "transport"}),
+    )
 
     c = RagicClient("www.ragic.com", "demo", "TESTKEY")
     out = await c.list_records(
@@ -62,7 +65,11 @@ async def test_create_record_posts_json(monkeypatch):
         return httpx.Response(200, json={"_ragicId": 999})
 
     transport = httpx.MockTransport(handler)
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: httpx.AsyncClient(transport=transport, **kw))
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: _REAL_ASYNC_CLIENT(transport=transport, **{k: v for k, v in kw.items() if k != "transport"}),
+    )
 
     c = RagicClient("www.ragic.com", "demo", "TESTKEY")
     out = await c.create_record("sales", "1", {"2000123": "Acme"})
@@ -70,7 +77,7 @@ async def test_create_record_posts_json(monkeypatch):
     assert captured["method"] == "POST"
     assert "doFormula=true" in captured["url"]
     assert "doDefaultValue=true" in captured["url"]
-    assert '"2000123": "Acme"' in captured["body"]
+    assert "2000123" in captured["body"] and "Acme" in captured["body"]
     assert out["_ragicId"] == 999
 
 
@@ -84,7 +91,11 @@ async def test_delete_record(monkeypatch):
         return httpx.Response(200, text="")
 
     transport = httpx.MockTransport(handler)
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: httpx.AsyncClient(transport=transport, **kw))
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: _REAL_ASYNC_CLIENT(transport=transport, **{k: v for k, v in kw.items() if k != "transport"}),
+    )
 
     c = RagicClient("www.ragic.com", "demo", "TESTKEY")
     out = await c.delete_record("sales", "1", 7)

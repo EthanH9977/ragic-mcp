@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 from .client import RagicClient, RagicError
-from .config import config_path, load_config, mask_key, save_config
+from .config import ConfigError, config_path, load_config, mask_key, save_config
 
 _CONFIG_TEMPLATE = {
     "RAGIC_SERVER": "ap5.ragic.com",
@@ -99,7 +99,11 @@ def cmd_setup(server: str | None, account: str | None, api_key: str | None) -> i
 
 
 def cmd_show() -> int:
-    cfg = load_config()
+    try:
+        cfg = load_config()
+    except ConfigError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(1)
     if not cfg:
         print("(no config — run `ragic-mcp setup` first)")
         return 0
@@ -140,7 +144,11 @@ def _make_client(config_override: str | None = None) -> RagicClient:
     """Load config and return an authenticated RagicClient."""
     if config_override:
         os.environ["RAGIC_MCP_CONFIG"] = config_override
-    cfg = load_config()
+    try:
+        cfg = load_config()
+    except ConfigError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(1)
     missing = [
         k for k in ("RAGIC_SERVER", "RAGIC_ACCOUNT", "RAGIC_API_KEY") if not cfg.get(k)
     ]

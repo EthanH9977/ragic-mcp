@@ -7,7 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from .client import RagicClient, RagicError
-from .config import load_config
+from .config import ConfigError, load_config
 from .filter_doc import FILTER_HELP
 
 mcp = FastMCP("ragic")
@@ -19,7 +19,10 @@ def _get_client() -> RagicClient:
     global _client
     if _client is not None:
         return _client
-    cfg = load_config()
+    try:
+        cfg = load_config()
+    except ConfigError as e:
+        raise RuntimeError(str(e)) from e
     missing = [
         k for k in ("RAGIC_SERVER", "RAGIC_ACCOUNT", "RAGIC_API_KEY") if not cfg.get(k)
     ]

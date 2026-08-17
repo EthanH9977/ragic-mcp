@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import TypedDict
 
 
+class ConfigError(Exception):
+    """Config file exists but cannot be loaded or is not a JSON object."""
+
+
 class Config(TypedDict, total=False):
     RAGIC_SERVER: str
     RAGIC_ACCOUNT: str
@@ -31,15 +35,29 @@ def load_config() -> Config:
     cfg: Config = {}
     path = config_path()
     if path.exists():
+        abs_path = path.resolve()
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                for k in ("RAGIC_SERVER", "RAGIC_ACCOUNT", "RAGIC_API_KEY"):
-                    v = data.get(k)
-                    if isinstance(v, str) and v:
-                        cfg[k] = v  # type: ignore[literal-required]
-        except (OSError, ValueError):
-            pass
+            raw = path.read_text(encoding="utf-8")
+        except OSError as e:
+            raise ConfigError(
+                f"Cannot read config file {abs_path}: {e}"
+            ) from e
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise ConfigError(
+                f"Invalid JSON in config file {abs_path}: {e}. "
+                "A text editor may have inserted smart quotes or dropped the closing brace. "
+                f"Verify with: python3 -m json.tool {abs_path}"
+            ) from e
+        if not isinstance(data, dict):
+            raise ConfigError(
+                f"Config file {abs_path} must be a JSON object, not {type(data).__name__}."
+            )
+        for k in ("RAGIC_SERVER", "RAGIC_ACCOUNT", "RAGIC_API_KEY"):
+            v = data.get(k)
+            if isinstance(v, str) and v:
+                cfg[k] = v  # type: ignore[literal-required]
     # env var overrides file
     for k in ("RAGIC_SERVER", "RAGIC_ACCOUNT", "RAGIC_API_KEY"):
         v = os.environ.get(k)

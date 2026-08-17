@@ -32,6 +32,12 @@ which ragic-mcp
 ```
 
 > 沒裝 uv？`brew install uv`（macOS）或看 [uv 官網](https://docs.astral.sh/uv/getting-started/installation/)。
+>
+> 本 server 依賴 **mcp 1.x**（`mcp.server.fastmcp`）。mcp 2.0 已移除該模組，新裝會在 import 時崩潰。已驗證的 interpreter 是 **Python 3.12**。若已裝到壞掉的版本，重裝：
+>
+> ```bash
+> uv tool install --force --python 3.12 git+https://github.com/EthanH9977/ragic-mcp.git
+> ```
 
 ---
 
